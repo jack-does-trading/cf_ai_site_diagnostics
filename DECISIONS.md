@@ -9,6 +9,7 @@ Each decision lists what was chosen, why, and what was rejected. They are in the
 **Why:** it already wires React, the WebSocket chat client, the Durable Object and the Vite build together, with versions known to work as a set.
 
 **Rejected:**
+
 - The docs' new "Pi harness" quick start: its packages are marked experimental and it has no UI.
 - Building from scratch: hours of build setup that adds nothing to the app.
 
@@ -35,6 +36,7 @@ Each decision lists what was chosen, why, and what was rejected. They are in the
 **Chosen:** [`src/lib/ai-stream-fix.ts`](src/lib/ai-stream-fix.ts) wraps the AI binding. It drops the native copy whenever a chunk also has the OpenAI-format delta. Chunks in only one format pass through unchanged. Add `?nofix` to the check URL to reproduce the bug.
 
 **Rejected:**
+
 - Upgrading to `workers-ai-provider` 4.0.1: same parsing code, same bug, and it requires AI SDK v7.
 - `patch-package` on `node_modules`: hidden vendor edits that break on reinstall.
 - Non-streaming responses: the chat would freeze for seconds per reply.
@@ -82,12 +84,14 @@ Each decision lists what was chosen, why, and what was rejected. They are in the
 
 **Chosen:** [`src/checks/rules.ts`](src/checks/rules.ts) turns raw results into findings. Each finding has a stable ID, a severity, evidence, and fix text written in code.
 
-| Severity | Used for | Score change |
-| --- | --- | --- |
-| critical | visitors cannot use the site | −25 |
-| warning | works, with a real problem | −8 |
-| info | worth knowing, no action needed | 0 |
-| pass | confirmation | 0 |
+| Severity | Used for                                      | Score change |
+| -------- | --------------------------------------------- | ------------ |
+| critical | visitors cannot use the site, or it is unsafe | −35          |
+| warning  | works, with a real problem                    | −8           |
+| info     | worth knowing, no action needed               | 0            |
+| pass     | confirmation                                  | 0            |
+
+If visitors cannot reach the site at all (DNS failure, timeout, TLS or connection failure, redirect loop, 5xx), the score is 0. A first version subtracted 25 per critical, which gave a non-existent domain 75, "Needs attention": an end-to-end test caught it.
 
 **Why:** the model cannot report a problem that was not measured, and the advice is the same on every run. The 0–100 score makes "has it improved?" a comparison of numbers, not the model's judgement.
 

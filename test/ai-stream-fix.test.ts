@@ -23,9 +23,11 @@ describe("dedupeChunk", () => {
 
 describe("dedupeSseLine", () => {
   it("rewrites data lines and passes everything else through", () => {
-    expect(dedupeSseLine('data: {"response":"a","choices":[{"delta":{"content":"a"}}]}')).toBe(
-      'data: {"choices":[{"delta":{"content":"a"}}]}'
-    );
+    expect(
+      dedupeSseLine(
+        'data: {"response":"a","choices":[{"delta":{"content":"a"}}]}'
+      )
+    ).toBe('data: {"choices":[{"delta":{"content":"a"}}]}');
     expect(dedupeSseLine("data: [DONE]")).toBe("data: [DONE]");
     expect(dedupeSseLine("")).toBe("");
     expect(dedupeSseLine("data: not json")).toBe("data: not json");

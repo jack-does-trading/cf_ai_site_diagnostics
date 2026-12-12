@@ -33,7 +33,8 @@ export function evaluate(results: CheckResults): Finding[] {
         id: "dns-servfail",
         severity: "critical",
         title: "DNS lookup fails",
-        detail: "The domain's DNS servers gave an error, so browsers cannot find the site.",
+        detail:
+          "The domain's DNS servers gave an error, so browsers cannot find the site.",
         evidence: "SERVFAIL",
         fix: "Check the domain's nameservers and DNSSEC setup at your registrar and DNS provider. Broken DNSSEC is a common cause."
       });
@@ -43,7 +44,8 @@ export function evaluate(results: CheckResults): Finding[] {
         id: "dns-error",
         severity: "critical",
         title: "DNS lookup could not be completed",
-        detail: "The DNS check itself failed, so the result is unknown. This is usually temporary.",
+        detail:
+          "The DNS check itself failed, so the result is unknown. This is usually temporary.",
         evidence: dns.error,
         fix: "Run the check again in a minute."
       });
@@ -65,7 +67,8 @@ export function evaluate(results: CheckResults): Finding[] {
       id: "dns-private-address",
       severity: "critical",
       title: "Domain points to a private address",
-      detail: "Every address for this domain is on a private network, so it cannot be reached from the internet. It was not fetched.",
+      detail:
+        "Every address for this domain is on a private network, so it cannot be reached from the internet. It was not fetched.",
       evidence: addresses.join(", "),
       fix: "Point the domain's DNS records at a public server."
     });
@@ -77,14 +80,18 @@ export function evaluate(results: CheckResults): Finding[] {
     severity: "pass",
     title: "DNS resolves",
     detail: `Found ${dns.ipv4.length} IPv4 and ${dns.ipv6.length} IPv6 address(es) in ${dns.ms} ms.`,
-    evidence: [...dns.cnames.map((c) => `CNAME ${c}`), ...addresses.slice(0, 4)].join(", ")
+    evidence: [
+      ...dns.cnames.map((c) => `CNAME ${c}`),
+      ...addresses.slice(0, 4)
+    ].join(", ")
   });
   if (dns.ipv6.length === 0) {
     add({
       id: "dns-no-ipv6",
       severity: "info",
       title: "No IPv6 address",
-      detail: "The site is only reachable over IPv4. Most visitors are unaffected, but some mobile networks prefer IPv6.",
+      detail:
+        "The site is only reachable over IPv4. Most visitors are unaffected, but some mobile networks prefer IPv6.",
       fix: "Add an AAAA record. Most CDNs and hosts can provide one."
     });
   }
@@ -94,13 +101,15 @@ export function evaluate(results: CheckResults): Finding[] {
           id: "dns-dnssec",
           severity: "pass",
           title: "DNSSEC is enabled",
-          detail: "DNS answers for this domain are signed, which protects visitors from forged DNS responses."
+          detail:
+            "DNS answers for this domain are signed, which protects visitors from forged DNS responses."
         }
       : {
           id: "dns-no-dnssec",
           severity: "info",
           title: "DNSSEC is not enabled",
-          detail: "DNS answers are not signed. This is common, but signing protects visitors from forged DNS responses.",
+          detail:
+            "DNS answers are not signed. This is common, but signing protects visitors from forged DNS responses.",
           fix: "Enable DNSSEC with your DNS provider, then add the DS record at your registrar."
         }
   );
@@ -169,7 +178,8 @@ export function evaluate(results: CheckResults): Finding[] {
       id: "https-not-used",
       severity: "critical",
       title: "Page is served without HTTPS",
-      detail: "Visitors end up on an unencrypted page, so anyone on their network can read or change it, and browsers mark it 'Not secure'.",
+      detail:
+        "Visitors end up on an unencrypted page, so anyone on their network can read or change it, and browsers mark it 'Not secure'.",
       evidence: final.url,
       fix: "Install a TLS certificate (free from your CDN or Let's Encrypt) and redirect all HTTP traffic to HTTPS."
     });
@@ -190,14 +200,16 @@ export function evaluate(results: CheckResults): Finding[] {
             id: "https-upgrade",
             severity: "pass",
             title: "HTTP redirects to HTTPS",
-            detail: "Visitors who type the address without https:// are sent to the secure version.",
+            detail:
+              "Visitors who type the address without https:// are sent to the secure version.",
             evidence: `HTTP ${httpUpgrade.status} → ${httpUpgrade.location}`
           }
         : {
             id: "https-upgrade-temporary",
             severity: "info",
             title: "HTTP to HTTPS redirect is temporary",
-            detail: "Visitors are sent to HTTPS, but with a temporary redirect, so browsers and search engines keep trying the insecure address first.",
+            detail:
+              "Visitors are sent to HTTPS, but with a temporary redirect, so browsers and search engines keep trying the insecure address first.",
             evidence: `HTTP ${httpUpgrade.status} → ${httpUpgrade.location}`,
             fix: "Use a permanent redirect (301 or 308)."
           }
@@ -257,7 +269,8 @@ export function evaluate(results: CheckResults): Finding[] {
       id: "header-hsts-missing",
       severity: "warning",
       title: "No HSTS header",
-      detail: "Without Strict-Transport-Security, a visitor's first request can still go over plain HTTP, where it can be intercepted.",
+      detail:
+        "Without Strict-Transport-Security, a visitor's first request can still go over plain HTTP, where it can be intercepted.",
       fix: "Send Strict-Transport-Security: max-age=31536000; includeSubDomains once every subdomain supports HTTPS."
     });
   } else if (maxAge < HSTS_MIN_SECONDS) {
@@ -265,7 +278,8 @@ export function evaluate(results: CheckResults): Finding[] {
       id: "header-hsts-short",
       severity: "info",
       title: "HSTS duration is short",
-      detail: "HSTS is on, but browsers forget it quickly, which weakens the protection.",
+      detail:
+        "HSTS is on, but browsers forget it quickly, which weakens the protection.",
       evidence: hsts,
       fix: "Raise max-age to at least 15552000 (180 days); 31536000 (one year) is typical."
     });
@@ -286,14 +300,16 @@ export function evaluate(results: CheckResults): Finding[] {
           id: "header-csp",
           severity: "pass",
           title: "Content Security Policy is set",
-          detail: "The site limits where scripts and other content can load from.",
+          detail:
+            "The site limits where scripts and other content can load from.",
           evidence: truncate(csp, 120)
         }
       : {
           id: "header-csp-missing",
           severity: "warning",
           title: "No Content Security Policy",
-          detail: "Without a Content-Security-Policy header, an injected script can run with full access to the page. It is the main defence against cross-site scripting.",
+          detail:
+            "Without a Content-Security-Policy header, an injected script can run with full access to the page. It is the main defence against cross-site scripting.",
           fix: "Start with Content-Security-Policy-Report-Only to see what would break, then enforce it."
         }
   );
@@ -303,7 +319,8 @@ export function evaluate(results: CheckResults): Finding[] {
       id: "header-nosniff-missing",
       severity: "info",
       title: "No X-Content-Type-Options header",
-      detail: "Browsers may guess a file's type, which can turn an uploaded file into a script.",
+      detail:
+        "Browsers may guess a file's type, which can turn an uploaded file into a script.",
       fix: "Send X-Content-Type-Options: nosniff."
     });
   }
@@ -316,7 +333,8 @@ export function evaluate(results: CheckResults): Finding[] {
       id: "header-framing",
       severity: "info",
       title: "Page can be embedded by other sites",
-      detail: "Other sites can show this page inside a frame, which enables click-jacking tricks.",
+      detail:
+        "Other sites can show this page inside a frame, which enables click-jacking tricks.",
       fix: "Send X-Frame-Options: SAMEORIGIN, or add frame-ancestors 'self' to your Content-Security-Policy."
     });
   }
@@ -329,7 +347,8 @@ export function evaluate(results: CheckResults): Finding[] {
       id: "header-version-leak",
       severity: "info",
       title: "Software versions are visible",
-      detail: "Response headers reveal software versions, which helps attackers look up known weaknesses.",
+      detail:
+        "Response headers reveal software versions, which helps attackers look up known weaknesses.",
       evidence: versionLeak.join(", "),
       fix: "Remove the version from the Server header and drop X-Powered-By."
     });
@@ -342,7 +361,8 @@ export function evaluate(results: CheckResults): Finding[] {
       id: "cache-missing",
       severity: "info",
       title: "No Cache-Control header",
-      detail: "Browsers and CDNs have to guess how long they may keep this page.",
+      detail:
+        "Browsers and CDNs have to guess how long they may keep this page.",
       fix: "Send an explicit Cache-Control header, e.g. 'public, max-age=300' for pages that change rarely, or 'no-store' for personal ones."
     });
   } else {
@@ -379,7 +399,8 @@ function httpErrorFinding(http: HttpResult): Finding {
         id: "http-timeout",
         severity: "critical",
         title: "Site does not respond",
-        detail: "The server accepted no request within 10 seconds, so visitors see a spinning page or a timeout.",
+        detail:
+          "The server accepted no request within 10 seconds, so visitors see a spinning page or a timeout.",
         evidence: error.message,
         fix: "Check that the server is running and not overloaded, and that a firewall is not dropping traffic."
       };
@@ -388,7 +409,8 @@ function httpErrorFinding(http: HttpResult): Finding {
         id: "http-tls",
         severity: "critical",
         title: "Secure connection fails",
-        detail: "The HTTPS connection could not be set up, usually because the certificate is expired, for another domain, or missing.",
+        detail:
+          "The HTTPS connection could not be set up, usually because the certificate is expired, for another domain, or missing.",
         evidence: error.message,
         fix: "Renew or reinstall the certificate for this exact domain name."
       };
@@ -397,7 +419,8 @@ function httpErrorFinding(http: HttpResult): Finding {
         id: "redirect-loop",
         severity: "critical",
         title: "Redirect loop",
-        detail: "The site redirects in a circle, so browsers give up with 'too many redirects'.",
+        detail:
+          "The site redirects in a circle, so browsers give up with 'too many redirects'.",
         evidence: chain,
         fix: "Check redirect rules at the server and CDN. A common cause is the CDN connecting over HTTP while the server forces HTTPS (on Cloudflare, set SSL mode to Full)."
       };
@@ -415,7 +438,8 @@ function httpErrorFinding(http: HttpResult): Finding {
         id: "redirect-unsafe",
         severity: "warning",
         title: "Redirects somewhere we do not check",
-        detail: "The site redirects to an address this tool does not fetch (a private address, an IP address or a non-standard port).",
+        detail:
+          "The site redirects to an address this tool does not fetch (a private address, an IP address or a non-standard port).",
         evidence: error.message
       };
     default:
@@ -435,9 +459,12 @@ function detectCdn(h: Record<string, string>): string | null {
   if (h["x-amz-cf-id"]) return "Amazon CloudFront";
   if (h["x-vercel-id"]) return "Vercel";
   if (h["x-nf-request-id"]) return "Netlify";
-  if (/akamai/i.test(h["server"] ?? "") || h["x-akamai-transformed"]) return "Akamai";
-  if (h["x-served-by"]?.includes("cache-") || /fastly/i.test(h["via"] ?? "")) return "Fastly";
-  if (/gws|google/i.test(h["server"] ?? "") || h["x-goog-generation"]) return "Google";
+  if (/akamai/i.test(h["server"] ?? "") || h["x-akamai-transformed"])
+    return "Akamai";
+  if (h["x-served-by"]?.includes("cache-") || /fastly/i.test(h["via"] ?? ""))
+    return "Fastly";
+  if (/gws|google/i.test(h["server"] ?? "") || h["x-goog-generation"])
+    return "Google";
   return null;
 }
 
@@ -445,9 +472,32 @@ function truncate(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
-const PENALTY = { critical: 25, warning: 8, info: 0, pass: 0 } as const;
+const PENALTY = { critical: 35, warning: 8, info: 0, pass: 0 } as const;
 
-/** 0-100 health score: a simple, explainable way to compare runs over time. */
+/** Findings meaning visitors cannot use the site at all. */
+const UNREACHABLE = new Set([
+  "dns-nxdomain",
+  "dns-servfail",
+  "dns-no-address",
+  "dns-private-address",
+  "http-timeout",
+  "http-tls",
+  "http-connection",
+  "http-server-error",
+  "redirect-loop",
+  "redirect-too-many"
+]);
+
+/**
+ * 0-100 health score, a simple, explainable way to compare runs over time.
+ * 0 when visitors cannot use the site at all; otherwise 100 minus 35 per
+ * critical and 8 per warning finding. "dns-error" is excluded on purpose:
+ * it means our lookup failed, not the site.
+ */
 export function score(findings: Finding[]): number {
-  return Math.max(0, findings.reduce((s, f) => s - PENALTY[f.severity], 100));
+  if (findings.some((f) => UNREACHABLE.has(f.id))) return 0;
+  return Math.max(
+    0,
+    findings.reduce((s, f) => s - PENALTY[f.severity], 100)
+  );
 }

@@ -21,7 +21,7 @@ This project was built with Claude Code (model: Claude Opus 5.5) as the coding a
 >
 > make a plan for completing this task , ask me clarifying questions if necessary , make me a concrete follow plan for claude and any manual steps that might be necessary over the cloudfare software
 
-*The assistant read the Cloudflare Agents, Workers AI, Workflows and Durable Objects docs, then asked four questions.*
+_The assistant read the Cloudflare Agents, Workers AI, Workflows and Durable Objects docs, then asked four questions._
 
 My answers:
 
@@ -30,13 +30,13 @@ My answers:
 - Input: **Chat only**
 - Time available: **About 1 day**
 
-*The assistant wrote [PLAN.md](PLAN.md): six phases with a check at the end of each, plus my manual steps.*
+_The assistant wrote [PLAN.md](PLAN.md): six phases with a check at the end of each, plus my manual steps._
 
 ## 2. Build
 
 > yes, follow the plan throughly , explain all the developmental steps and technical details as you go , what are you doing , why did you choose this path and why didn't you go with the other alternative , i want every technical decision acknoledged, prompt me if you require my input or any humal approval step , else complete this assignment as fully functioning github repo
 
-*The assistant scaffolded the Cloudflare agents-starter and asked three questions.*
+_The assistant scaffolded the Cloudflare agents-starter and asked three questions._
 
 My answers:
 

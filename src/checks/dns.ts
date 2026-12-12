@@ -66,12 +66,16 @@ export async function checkDns(
 
   const ms = Date.now() - started;
   const answers = [...(a.Answer ?? []), ...(aaaa.Answer ?? [])];
-  const ipv4 = unique((a.Answer ?? []).filter((r) => r.type === TYPE_A).map((r) => r.data));
+  const ipv4 = unique(
+    (a.Answer ?? []).filter((r) => r.type === TYPE_A).map((r) => r.data)
+  );
   const ipv6 = unique(
     (aaaa.Answer ?? []).filter((r) => r.type === TYPE_AAAA).map((r) => r.data)
   );
   const cnames = unique(
-    answers.filter((r) => r.type === TYPE_CNAME).map((r) => r.data.replace(/\.$/, ""))
+    answers
+      .filter((r) => r.type === TYPE_CNAME)
+      .map((r) => r.data.replace(/\.$/, ""))
   );
   const dnssec = a.AD && aaaa.AD;
 

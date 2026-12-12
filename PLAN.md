@@ -6,12 +6,12 @@ Decisions made: site diagnostics app, Workers Free account, chat only, about one
 
 A user types "check example.com" in a chat. The agent starts a Workflow that runs real checks, shows live progress, then posts a plain-language diagnosis. The user can ask follow-ups, or come back later and ask "has example.com improved since last time?"
 
-| Assignment requirement | How we meet it |
-| --- | --- |
-| LLM | Llama 3.3 on Workers AI (`@cf/meta/llama-3.3-70b-instruct-fp8-fast`) for chat, tool choice and the written diagnosis |
-| Workflow / coordination | `DiagnosisWorkflow`, a Cloudflare Workflow with retryable steps, started by the agent |
-| User input | React chat UI served as Worker static assets, connected over WebSocket |
-| Memory / state | One Durable Object per browser: chat history, live run state and past reports in SQLite |
+| Assignment requirement  | How we meet it                                                                                                       |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| LLM                     | Llama 3.3 on Workers AI (`@cf/meta/llama-3.3-70b-instruct-fp8-fast`) for chat, tool choice and the written diagnosis |
+| Workflow / coordination | `DiagnosisWorkflow`, a Cloudflare Workflow with retryable steps, started by the agent                                |
+| User input              | React chat UI served as Worker static assets, connected over WebSocket                                               |
+| Memory / state          | One Durable Object per browser: chat history, live run state and past reports in SQLite                              |
 
 ### Design rules
 
@@ -43,15 +43,15 @@ README.md  PROMPTS.md
 
 ## Your manual steps
 
-| When | Step |
-| --- | --- |
-| Before phase 1 | Log in at dash.cloudflare.com and confirm your email is verified |
-| Before phase 1 | Open Workers & Pages once. If asked, choose your `workers.dev` subdomain; it appears in the demo URL |
-| Phase 1 | Run `npx wrangler login` in the project, click Allow in the browser, then check the account with `npx wrangler whoami` |
-| Phase 1 | Run `gh auth status`; if not logged in, run `gh auth login` |
-| Phases 1-5 | Keep an eye on Neurons used today on the Workers AI page of the dashboard |
-| Phase 5 | Approve the first public deploy and the creation of the public GitHub repo |
-| Phase 6 | Try the live URL yourself, read PROMPTS.md for anything private, submit the links |
+| When           | Step                                                                                                                   |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Before phase 1 | Log in at dash.cloudflare.com and confirm your email is verified                                                       |
+| Before phase 1 | Open Workers & Pages once. If asked, choose your `workers.dev` subdomain; it appears in the demo URL                   |
+| Phase 1        | Run `npx wrangler login` in the project, click Allow in the browser, then check the account with `npx wrangler whoami` |
+| Phase 1        | Run `gh auth status`; if not logged in, run `gh auth login`                                                            |
+| Phases 1-5     | Keep an eye on Neurons used today on the Workers AI page of the dashboard                                              |
+| Phase 5        | Approve the first public deploy and the creation of the public GitHub repo                                             |
+| Phase 6        | Try the live URL yourself, read PROMPTS.md for anything private, submit the links                                      |
 
 Nothing else needs creating in the dashboard. The Durable Object, Workflow and AI binding come from `wrangler.jsonc` on deploy, and no API keys are needed.
 

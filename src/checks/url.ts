@@ -43,8 +43,15 @@ export function parseSiteUrl(input: string): ParsedSite {
   }
 
   const hasScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(text);
-  if (!hasScheme && /^[a-z][a-z0-9+.-]*:/i.test(text) && !/^[^:]+:\d+/.test(text)) {
-    return { ok: false, reason: "Only http and https addresses can be checked." };
+  if (
+    !hasScheme &&
+    /^[a-z][a-z0-9+.-]*:/i.test(text) &&
+    !/^[^:]+:\d+/.test(text)
+  ) {
+    return {
+      ok: false,
+      reason: "Only http and https addresses can be checked."
+    };
   }
 
   let url: URL;
@@ -55,25 +62,41 @@ export function parseSiteUrl(input: string): ParsedSite {
   }
 
   if (url.protocol !== "https:" && url.protocol !== "http:") {
-    return { ok: false, reason: "Only http and https addresses can be checked." };
+    return {
+      ok: false,
+      reason: "Only http and https addresses can be checked."
+    };
   }
   if (url.username || url.password) {
-    return { ok: false, reason: "Addresses containing a username or password are not checked." };
+    return {
+      ok: false,
+      reason: "Addresses containing a username or password are not checked."
+    };
   }
   if (url.port) {
-    return { ok: false, reason: "Only sites on the standard web ports (80 and 443) can be checked." };
+    return {
+      ok: false,
+      reason:
+        "Only sites on the standard web ports (80 and 443) can be checked."
+    };
   }
 
   const host = url.hostname.toLowerCase().replace(/\.$/, "");
   if (host.startsWith("[") || IPV4.test(host)) {
-    return { ok: false, reason: "Please give a domain name, not an IP address." };
+    return {
+      ok: false,
+      reason: "Please give a domain name, not an IP address."
+    };
   }
   if (!host.includes(".")) {
     return { ok: false, reason: `"${host}" is not a public domain name.` };
   }
   const tld = host.split(".").pop() ?? "";
   if (BLOCKED_SUFFIXES.includes(tld)) {
-    return { ok: false, reason: `".${tld}" addresses are not on the public internet.` };
+    return {
+      ok: false,
+      reason: `".${tld}" addresses are not on the public internet.`
+    };
   }
   if (host.length > 253 || !/^[a-z0-9.-]+$/.test(host)) {
     return { ok: false, reason: `"${host}" is not a valid domain name.` };
@@ -86,7 +109,10 @@ export function parseSiteUrl(input: string): ParsedSite {
 
 /** Key used to group reports for one site: "www.example.com" and "example.com" share history. */
 export function siteKey(host: string): string {
-  return host.toLowerCase().replace(/\.$/, "").replace(/^www\./, "");
+  return host
+    .toLowerCase()
+    .replace(/\.$/, "")
+    .replace(/^www\./, "");
 }
 
 /** True for addresses that are not on the public internet. */

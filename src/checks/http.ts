@@ -34,8 +34,15 @@ export function classifyFetchError(err: unknown): {
 } {
   const message = err instanceof Error ? err.message : String(err);
   const name = err instanceof Error ? err.name : "";
-  if (name === "TimeoutError" || name === "AbortError" || /timed? ?out/i.test(message)) {
-    return { kind: "timeout", message: `No response within ${TIMEOUT_MS / 1000} seconds.` };
+  if (
+    name === "TimeoutError" ||
+    name === "AbortError" ||
+    /timed? ?out/i.test(message)
+  ) {
+    return {
+      kind: "timeout",
+      message: `No response within ${TIMEOUT_MS / 1000} seconds.`
+    };
   }
   if (/ssl|tls|certificate|handshake/i.test(message)) {
     return { kind: "tls", message };
@@ -43,7 +50,8 @@ export function classifyFetchError(err: unknown): {
   return { kind: "connection", message };
 }
 
-const isRedirect = (status: number) => status >= 300 && status < 400 && status !== 304;
+const isRedirect = (status: number) =>
+  status >= 300 && status < 400 && status !== 304;
 
 export async function checkHttp(
   startUrl: string,
@@ -60,7 +68,10 @@ export async function checkHttp(
         hops,
         final: null,
         totalMs: Date.now() - started,
-        error: { kind: "redirect-loop", message: `Redirects loop back to ${current}.` }
+        error: {
+          kind: "redirect-loop",
+          message: `Redirects loop back to ${current}.`
+        }
       };
     }
     seen.add(current);
@@ -70,7 +81,12 @@ export async function checkHttp(
     try {
       res = await request(current, fetchImpl);
     } catch (err) {
-      return { hops, final: null, totalMs: Date.now() - started, error: classifyFetchError(err) };
+      return {
+        hops,
+        final: null,
+        totalMs: Date.now() - started,
+        error: classifyFetchError(err)
+      };
     }
     const ms = Date.now() - hopStarted;
     await res.body?.cancel();
@@ -81,7 +97,12 @@ export async function checkHttp(
     if (!isRedirect(res.status) || !location) {
       return {
         hops,
-        final: { url: current, status: res.status, ms, headers: headerRecord(res.headers) },
+        final: {
+          url: current,
+          status: res.status,
+          ms,
+          headers: headerRecord(res.headers)
+        },
         totalMs: Date.now() - started
       };
     }
@@ -104,7 +125,12 @@ export async function checkHttp(
     } catch {
       return {
         hops,
-        final: { url: current, status: res.status, ms, headers: headerRecord(res.headers) },
+        final: {
+          url: current,
+          status: res.status,
+          ms,
+          headers: headerRecord(res.headers)
+        },
         totalMs: Date.now() - started
       };
     }
@@ -159,7 +185,11 @@ export async function checkHttpUpgrade(
       return { outcome: "serves", status: res.status, location };
     }
     if (target.protocol === "https:") {
-      return { outcome: "redirects", status: firstStatus, location: target.toString() };
+      return {
+        outcome: "redirects",
+        status: firstStatus,
+        location: target.toString()
+      };
     }
     const parsed = parseSiteUrl(target.toString());
     if (!parsed.ok) return { outcome: "serves", status: res.status, location };

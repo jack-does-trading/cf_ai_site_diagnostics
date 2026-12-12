@@ -61,7 +61,8 @@ function dedupeSseStream(
       },
       flush(controller) {
         buffered += decoder.decode();
-        if (buffered) controller.enqueue(encoder.encode(dedupeSseLine(buffered)));
+        if (buffered)
+          controller.enqueue(encoder.encode(dedupeSseLine(buffered)));
       }
     })
   );
@@ -76,9 +77,9 @@ export function withDedupedStreams(ai: Ai): Ai {
         return typeof value === "function" ? value.bind(target) : value;
       }
       return async (...args: Parameters<Ai["run"]>) => {
-        const result = await (target.run as (...a: unknown[]) => Promise<unknown>)(
-          ...args
-        );
+        const result = await (
+          target.run as (...a: unknown[]) => Promise<unknown>
+        )(...args);
         return result instanceof ReadableStream
           ? dedupeSseStream(result as ReadableStream<Uint8Array>)
           : result;

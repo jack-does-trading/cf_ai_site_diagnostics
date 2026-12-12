@@ -4,24 +4,26 @@
   "main": "src/server.ts",
   "compatibility_date": "2026-06-11",
   "compatibility_flags": ["nodejs_compat"],
+  // Workers AI. Always runs on Cloudflare, even in local development.
   "ai": { "binding": "AI", "remote": true },
+  // The React app. Agent WebSocket and HTTP routes go to the Worker first.
   "assets": {
     "directory": "./public",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/agents/*", "/oauth/*"]
+    "run_worker_first": ["/agents/*"]
   },
+  // One SiteAgent Durable Object per browser: chat, state and reports.
   "durable_objects": {
-    "bindings": [
-      {
-        "class_name": "ChatAgent",
-        "name": "ChatAgent"
-      }
-    ]
+    "bindings": [{ "class_name": "SiteAgent", "name": "SiteAgent" }]
   },
-  "migrations": [
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SiteAgent"] }],
+  // Each site check runs as a durable workflow.
+  "workflows": [
     {
-      "new_sqlite_classes": ["ChatAgent"],
-      "tag": "v1"
+      "name": "diagnosis-workflow",
+      "binding": "DIAGNOSIS_WORKFLOW",
+      "class_name": "DiagnosisWorkflow"
     }
-  ]
+  ],
+  "observability": { "enabled": true }
 }
