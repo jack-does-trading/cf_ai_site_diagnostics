@@ -1,245 +1,111 @@
-# Agent Starter
+# cf_ai_site_diagnostics
 
-![npm i agents command](./npm-agents-banner.svg)
+An AI agent on Cloudflare that checks a website's health. Tell it a site in chat, and it runs real checks (DNS, HTTPS, redirects, response time, security and caching headers) as a durable Workflow, shows progress live, explains what to fix in plain language, and remembers every report so you can ask later whether the site has improved.
 
-<a href="https://deploy.workers.cloudflare.com/?url=https://github.com/cloudflare/agents-starter"><img src="https://deploy.workers.cloudflare.com/button" alt="Deploy to Cloudflare"/></a>
+**Live demo:** https://cf-ai-site-diagnostics.hadabhavyadeep04.workers.dev
 
-A starter template for building AI chat agents on Cloudflare, powered by the [Agents SDK](https://developers.cloudflare.com/agents/).
+Try:
 
-Uses Workers AI (no API key required), with tools for weather, timezone detection, calculations with approval, task scheduling, and vision (image input).
+- `Check cloudflare.com`
+- `Is example.org set up securely?`
+- `What should I fix first on example.org?` (after checking it)
+- Check the same site twice, then `Has it improved since last time?`
 
-## Quick start
+## How it meets the assignment
 
-```bash
-npx create-cloudflare@latest --template cloudflare/agents-starter
-cd agents-starter
-npm install
-npm run dev
+| Requirement                 | Implementation                                                                                                                                                                                                                          |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **LLM**                     | Llama 3.3 70B on Workers AI (`@cf/meta/llama-3.3-70b-instruct-fp8-fast`). It chats, decides when to call the two tools, and writes each report's summary.                                                                               |
+| **Workflow / coordination** | `DiagnosisWorkflow` ([`src/workflow.ts`](src/workflow.ts)), a Cloudflare Workflow with durable, retried steps, started by the agent and reporting progress back to it. A Durable Object per visitor coordinates chat, runs and storage. |
+| **User input**              | Chat UI (React) served as Worker static assets, connected to the agent over WebSocket.                                                                                                                                                  |
+| **Memory / state**          | Each visitor's `SiteAgent` Durable Object keeps the chat history, live run state synced to the browser, and every report in its own SQLite database.                                                                                    |
+
+## How it works
+
+```mermaid
+flowchart LR
+  B[Browser chat] <-->|WebSocket| A[SiteAgent<br/>Durable Object]
+  A -->|streamText + tools| L[Llama 3.3<br/>Workers AI]
+  A -->|runWorkflow| W[DiagnosisWorkflow]
+  W -->|DNS over HTTPS| D[1.1.1.1]
+  W -->|HTTP, redirects, headers| S[Target site]
+  W -->|summary| L
+  W -->|progress, saveReport| A
+  A --- DB[(SQLite:<br/>messages, reports)]
 ```
 
-> **Cloudflare authentication is required to run locally.** This template uses
-> Workers AI with `"ai": { "remote": true }` in `wrangler.jsonc`, and Workers AI
-> has no local simulator — so `npm run dev` opens a remote proxy session against
-> Cloudflare and needs you to be authenticated. Either run `wrangler login` once
-> in an interactive terminal, or set a `CLOUDFLARE_API_TOKEN` environment
-> variable (e.g. in a `.env` file). No third-party (OpenAI/Anthropic) key is
-> needed, but a Cloudflare login is.
+1. The user writes "check example.com". Llama calls the `diagnoseSite` tool. The agent validates the address, starts a Workflow and replies right away.
+2. The Workflow runs these steps, each saved by Workflows so a failure resumes from the last finished step:
+   - `resolve-dns`: A and AAAA records and DNSSEC, through Cloudflare's 1.1.1.1 DNS-over-HTTPS API.
+   - `check-http`: follows redirects one hop at a time, times each one, and checks whether plain HTTP upgrades to HTTPS. A dropped connection is retried once.
+   - Scoring: rules in code turn the raw results into findings, each with evidence and a fix.
+   - `summarise`: Llama explains the findings and orders the top fixes.
+   - `save-report`: stores the report in the agent's SQLite database.
+3. Progress goes to the agent, which updates its synced state, so the chat shows a live card that becomes the full report.
+4. Follow-up questions call `getSiteHistory`, which returns the saved reports with the differences between runs already worked out (fixed problems, new problems, score change).
 
-Open [http://localhost:5173](http://localhost:5173) to see your agent in action.
+**The model never decides what is wrong.** Findings come from deterministic rules in [`src/checks/rules.ts`](src/checks/rules.ts), and the model only explains and prioritises them. A report is still complete if the model call fails.
 
-Try these prompts to see the different features:
+**Score:** 0 if the site cannot be reached at all. Otherwise it is 100, minus 35 for each critical finding and 8 for each warning.
 
-- **"What's the weather in Paris?"** — server-side tool (runs automatically)
-- **"What timezone am I in?"** — client-side tool (browser provides the answer)
-- **"Calculate 5000 \* 3"** — approval tool (asks you before running)
-- **"Remind me in 5 minutes to take a break"** — scheduling
-- **Drop an image and ask "What's in this image?"** — vision (image understanding)
+## Run it locally
 
-## Project structure
+You need Node.js 22 or later and a Cloudflare account (free is fine). Workers AI always runs on Cloudflare, even in local development, so you must log in once.
 
-```
-src/
-  server.ts    # Chat agent with tools and scheduling
-  app.tsx      # Chat UI built with Kumo components
-  client.tsx   # React entry point
-  styles.css   # Tailwind + Kumo styles
+```sh
+git clone https://github.com/jack-does-trading/cf_ai_site_diagnostics
+cd cf_ai_site_diagnostics
+npm ci
+npx wrangler login
+npm run dev          # http://localhost:5173
 ```
 
-## What's included
+**Deploy your own:** run `npm run deploy`. Wrangler creates the Durable Object, the Workflow and the AI binding from [`wrangler.jsonc`](wrangler.jsonc). Nothing needs setting up in the dashboard, and no API keys are needed.
 
-- **AI Chat** — Streaming responses powered by Workers AI via `AIChatAgent`
-- **Image input** — Drag-and-drop, paste, or click to attach images for vision-capable models
-- **Three tool patterns** — server-side auto-execute, client-side (browser), and human-in-the-loop approval
-- **Scheduling** — one-time, delayed, and recurring (cron) tasks
-- **Reasoning display** — shows model thinking as it streams, collapses when done
-- **Debug mode** — toggle in the header to inspect raw message JSON for each message
-- **Kumo UI** — Cloudflare's design system with dark/light mode
-- **Real-time** — WebSocket connection with automatic reconnection and message persistence
+## Tests
 
-## Making it your own
-
-### Name your project
-
-Update the name in `package.json` and `wrangler.jsonc` — the `name` in `wrangler.jsonc` becomes your deployed Worker's URL (`<name>.<subdomain>.workers.dev`).
-
-### Change the system prompt
-
-Edit the `system` string in `server.ts` to give your agent a different personality or focus area. This is the most impactful single change you can make.
-
-### Replace the demo tools with real ones
-
-The starter ships with demo tools (`getWeather` returns random data, `calculate` does basic arithmetic). Replace them with real implementations:
-
-```ts
-// In server.ts, replace a demo tool with a real API call:
-getWeather: tool({
-  description: "Get the current weather for a city",
-  inputSchema: z.object({ city: z.string() }),
-  execute: async ({ city }) => {
-    const res = await fetch(`https://api.weather.example/${city}`);
-    return res.json();
-  }
-}),
+```sh
+npm test                                   # 60 unit tests: URL safety, DNS and HTTP logic, rules, history, stream fix
+npm run check                              # format, lint, types
+npm run smoke                              # end-to-end against http://localhost:5173
+npm run smoke -- https://<your-app>.workers.dev
 ```
 
-### Add your own tools
+The smoke test ([`scripts/smoke-test.mjs`](scripts/smoke-test.mjs)) uses the same WebSocket protocol as the UI. It checks the chat and tool call, the Workflow stages, the stored report and summary, a follow-up answered from history, that browsers cannot write agent state, and that memory survives reconnecting.
 
-Add new tools to the `tools` object in `server.ts`. There are three patterns:
+[`scripts/tool-choice-check`](scripts/tool-choice-check) measures how reliably a model picks the right tool. Llama 3.3 scores 7/7.
 
-```ts
-// Auto-execute: runs on the server, no user interaction
-myTool: tool({
-  description: "...",
-  inputSchema: z.object({ /* ... */ }),
-  execute: async (input) => { /* return result */ }
-}),
-
-// Client-side: no execute function, browser provides the result
-// Handle it in app.tsx via the onToolCall callback
-browserTool: tool({
-  description: "...",
-  inputSchema: z.object({ /* ... */ })
-}),
-
-// Approval: add needsApproval to gate execution
-sensitiveTool: tool({
-  description: "...",
-  inputSchema: z.object({ /* ... */ }),
-  needsApproval: async (input) => true, // or conditional logic
-  execute: async (input) => { /* runs after approval */ }
-}),
-```
-
-### Customize scheduled task behavior
-
-When a scheduled task fires, `executeTask` runs on the server. It does its work and then uses `this.broadcast()` to notify connected clients (shown as a toast notification in the UI). Replace it with your own logic:
-
-```ts
-async executeTask(description: string, task: Schedule<string>) {
-  // Do the actual work
-  await sendEmail({ to: "user@example.com", subject: description });
-
-  // Notify connected clients
-  this.broadcast(
-    JSON.stringify({ type: "scheduled-task", description, timestamp: new Date().toISOString() })
-  );
-}
-```
-
-> **Why `broadcast()` instead of `saveMessages()`?** Injecting into chat history can cause the AI to see the notification as new context and re-trigger the same task in a loop. `broadcast()` sends a one-off event that the client displays separately from the conversation.
-
-### Remove scheduling
-
-If you don't need scheduling, remove `scheduleTask`, `getScheduledTasks`, and `cancelScheduledTask` from the tools object, the `executeTask` method, and the schedule-related imports (`getSchedulePrompt`, `scheduleSchema`, `Schedule`).
-
-### Add state beyond chat messages
-
-Use `this.setState()` and `this.state` for real-time state that syncs to all connected clients. See [Store and sync state](https://developers.cloudflare.com/agents/api-reference/store-and-sync-state/).
-
-### Add callable methods
-
-Expose agent methods as typed RPC that your client can call directly:
-
-```ts
-import { callable } from "agents";
-
-export class ChatAgent extends AIChatAgent<Env> {
-  @callable()
-  async getStats() {
-    return { messageCount: this.messages.length };
-  }
-}
-
-// Client-side:
-const stats = await agent.call("getStats");
-```
-
-See [Callable methods](https://developers.cloudflare.com/agents/api-reference/callable-methods/).
-
-### Connect to MCP servers
-
-Add external tools from MCP servers:
-
-```ts
-async onChatMessage(onFinish, options) {
-  // Connect to an MCP server
-  await this.mcp.connect("https://my-mcp-server.example/sse");
-
-  const result = streamText({
-    // ...
-    tools: {
-      ...myTools,
-      ...this.mcp.getAITools() // Include MCP tools
-    }
-  });
-}
-```
-
-See [MCP Client API](https://developers.cloudflare.com/agents/api-reference/mcp-client-api/).
-
-## Use a different AI model provider
-
-The starter uses [Workers AI](https://developers.cloudflare.com/workers-ai/) by default (no API key needed). To use a different provider:
-
-### OpenAI
-
-```bash
-npm install @ai-sdk/openai
-```
-
-```ts
-// In server.ts, replace the model:
-import { openai } from "@ai-sdk/openai";
-
-// Inside onChatMessage:
-const result = streamText({
-  model: openai("gpt-5.2")
-  // ...
-});
-```
-
-Create a `.env` file with your API key:
+## Project layout
 
 ```
-OPENAI_API_KEY=your-key-here
+src/server.ts           SiteAgent: chat, tools, workflow callbacks, SQLite, read-only state
+src/workflow.ts         DiagnosisWorkflow: durable check steps and LLM summary
+src/checks/             url (safety), dns, http, rules (findings and score), types
+src/history.ts          report comparison for the model
+src/agent-config.ts     model ID, system prompt, tool schemas (shared with the tool-choice check)
+src/lib/ai-stream-fix.ts  workaround for duplicated Workers AI stream tokens
+src/app.tsx             chat UI, live run cards, recent checks sidebar
+test/                   unit tests
+scripts/                smoke test, tool-choice check
 ```
 
-### Anthropic
+## Design decisions
 
-```bash
-npm install @ai-sdk/anthropic
-```
+[`DECISIONS.md`](DECISIONS.md) records each technical choice with the alternatives considered. The main ones:
 
-```ts
-import { anthropic } from "@ai-sdk/anthropic";
+- **A real upstream bug, worked around:** Workers AI now streams each chunk in two formats, and `workers-ai-provider` (up to 4.0.1) reads both. Every token arrived twice and tool arguments became invalid JSON. Tool choice scored 2/6 without a fix and 6/6 with a small wrapper on the AI binding ([`src/lib/ai-stream-fix.ts`](src/lib/ai-stream-fix.ts)).
+- **One Durable Object per browser,** named by a random ID in `localStorage`. The starter shared a single agent between all visitors.
+- **Safety for user-supplied URLs:** only http and https, domain names only, standard ports, no private or internal addresses, each redirect re-checked, response bodies never read.
+- **Within the free plan:** 20 checks per visitor per day, one at a time, the last 16 messages sent to the model, capped output, and a plain message when the daily AI allowance runs out.
 
-const result = streamText({
-  model: anthropic("claude-sonnet-4-20250514")
-  // ...
-});
-```
+## Known limitations
 
-Create a `.env` file with your API key:
+- **No accounts.** History belongs to the browser. Clearing site data starts afresh, and anyone who knows a browser's ID could open its chat. The daily limit can be bypassed the same way.
+- **Checks run from Cloudflare's network,** not from the visitor's location. Response times reflect that, and some sites block data-centre traffic; these are reported as "blocked our checker", not as down.
+- **No TLS certificate details** (issuer, expiry date): Workers' `fetch` does not expose them, so only a failed secure connection is detected.
+- **Shared free allowance:** on the free plan, all visitors share 10,000 Workers AI Neurons a day, which is roughly 30 conversations.
+- **Local development quirk:** inside local `workerd`, requests to example.com and example.org fail, while they work when deployed. Use another site for local testing.
 
-```
-ANTHROPIC_API_KEY=your-key-here
-```
+## Built with AI assistance
 
-## Deploy
-
-```bash
-npm run deploy
-```
-
-Your agent is live on Cloudflare's global network. Messages persist in SQLite, streams resume on disconnect, and the agent hibernates when idle.
-
-## Learn more
-
-- [Agents SDK documentation](https://developers.cloudflare.com/agents/)
-- [Build a chat agent tutorial](https://developers.cloudflare.com/agents/getting-started/build-a-chat-agent/)
-- [Chat agents API reference](https://developers.cloudflare.com/agents/api-reference/chat-agents/)
-- [Workers AI models](https://developers.cloudflare.com/workers-ai/models/)
-
-## License
-
-MIT
+Built with Claude Code. Every prompt I gave is in [`PROMPTS.md`](PROMPTS.md), and the plan it followed is in [`PLAN.md`](PLAN.md). The project started from Cloudflare's [`agents-starter`](https://github.com/cloudflare/agents-starter) (first commit, unchanged), so `git diff 8eedbc6` shows everything added since.

@@ -43,3 +43,14 @@ My answers:
 - Cloudflare login: **I ran `npx wrangler login` myself**
 - GitHub account for the public repo: **my logged-in account**
 - Commit author email: **keep my existing git settings**
+
+_The assistant built phases 1–4: a tool-choice check for Llama 3.3, which found and worked around a duplicated-token bug in Workers AI streaming; the DNS, HTTP and header checks with unit tests; the diagnosis Workflow, the agent's memory and the chat UI; and an end-to-end smoke test, which found three bugs that were then fixed. It then asked for approval to deploy and to create the public repo._
+
+My answers:
+
+- Deploy to Cloudflare: I asked **"any costs involved in this?"**
+
+_The assistant explained that the Workers Free plan never bills: requests fail at the daily limits instead. It asked again._
+
+- Deploy: **Yes, deploy**
+- GitHub repo: **Yes, create and push** (public)
