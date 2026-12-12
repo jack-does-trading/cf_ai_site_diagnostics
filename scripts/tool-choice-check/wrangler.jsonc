@@ -1,0 +1,12 @@
+// A throwaway Worker for checking how reliably a model picks the agent's tools.
+// Run: npx wrangler dev -c scripts/tool-choice-check/wrangler.jsonc --port 8799
+// Then: curl "localhost:8799/?model=@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+// Uses roughly 300 Workers AI Neurons per run.
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "tool-choice-check",
+  "main": "worker.ts",
+  "compatibility_date": "2026-06-11",
+  "compatibility_flags": ["nodejs_compat"],
+  "ai": { "binding": "AI", "remote": true }
+}
