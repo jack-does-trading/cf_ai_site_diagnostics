@@ -57,3 +57,56 @@ Each decision lists what was chosen, why, and what was rejected. They are in the
 **Chosen:** each browser generates a random ID, keeps it in `localStorage`, and uses it as the agent name.
 
 **Rejected:** accounts and login. Too much for a one-day build. The README lists this as a limitation: clearing site data loses the history, and anyone who knows an ID can open that chat.
+
+## 8. DNS over HTTPS to 1.1.1.1
+
+**Chosen:** Cloudflare's JSON DNS-over-HTTPS API (`cloudflare-dns.com/dns-query`), querying A and AAAA in parallel.
+
+**Why:** Workers cannot open UDP sockets for ordinary DNS. The API also reports whether DNSSEC validated the answer (the AD flag), which gives us a DNSSEC finding at no extra cost.
+
+## 9. Follow redirects by hand
+
+**Chosen:** `redirect: "manual"`, one hop at a time, at most 5 redirects, 10 s timeout per request. Response bodies are cancelled unread.
+
+**Why:** we get the full chain with a status and time for every hop, we can detect loops, and every hop is re-checked against the URL safety rules. Automatic following would hide all of that, and could be bounced to an internal address.
+
+## 10. URL safety rules
+
+**Chosen:** only http and https; domain names only (no IP addresses); no `localhost`, `.local`, `.internal` or similar; standard ports only; no credentials in the URL. If DNS points only at private addresses, the site is not fetched at all.
+
+**Why:** the app fetches URLs typed by strangers. Cloudflare's network cannot reach private networks anyway, but a public tool should not rely on a single layer. The rules also produce clearer error messages than a failed fetch.
+
+**Known gap:** the Worker's `fetch` resolves DNS separately from our check, so a domain whose answer changes between the two lookups could slip past the private-address check. Cloudflare's network blocking private ranges covers this case.
+
+## 11. Rules produce findings, with fix text written in code
+
+**Chosen:** [`src/checks/rules.ts`](src/checks/rules.ts) turns raw results into findings. Each finding has a stable ID, a severity, evidence, and fix text written in code.
+
+| Severity | Used for | Score change |
+| --- | --- | --- |
+| critical | visitors cannot use the site | −25 |
+| warning | works, with a real problem | −8 |
+| info | worth knowing, no action needed | 0 |
+| pass | confirmation | 0 |
+
+**Why:** the model cannot report a problem that was not measured, and the advice is the same on every run. The 0–100 score makes "has it improved?" a comparison of numbers, not the model's judgement.
+
+**Rejected:** letting the LLM read raw headers and decide what is wrong. It is slower, uses more tokens, gives different answers on different runs, and can invent problems.
+
+## 12. A 403 or 429 means the checker was blocked, not that the site is down
+
+Many sites reject requests from data-centre networks. Reporting those as "site down" would be a false alarm, so these statuses produce a warning that says the checker was blocked.
+
+## 13. Retry once on network errors
+
+Testing showed `neverssl.com` intermittently not accepting connections, while the same request seconds later worked. The Workflow therefore repeats the HTTP check once after a timeout or connection error, so one dropped connection does not become a critical finding.
+
+## 14. Unit tests with plain Vitest in Node
+
+**Chosen:** Vitest 4 in Node with its own `vitest.config.ts`. Network code takes an injected `fetch`, so redirect, loop and timeout logic is tested without the network.
+
+**Rejected:** `@cloudflare/vitest-pool-workers`. It adds nothing for pure logic, pins the Vitest version, and boots a Workers runtime for every test run.
+
+The tests caught a real bug: `"wikipedia.org".` (quoted, then a full stop) was rejected because quotes were stripped before punctuation.
+
+**Tooling note:** npm 10 crashes resolving `agents`' optional peer dependencies (`Cannot read properties of null (reading 'edgesOut')`). Vitest was added with npm 11 (`npx npm@11 i -D vitest`). The lockfile format is unchanged and `npm ci` with npm 10 still works.
