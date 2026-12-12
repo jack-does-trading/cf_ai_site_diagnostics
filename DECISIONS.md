@@ -48,9 +48,13 @@ Each decision lists what was chosen, why, and what was rejected. They are in the
 
 **Why:** the check then tests the exact prompt and schemas that ship. Copies would drift.
 
-## 6. Post finished reports with `persistMessages`, not `saveMessages`
+## 6. Show results in a live card in the chat, not as an injected message
 
-**Why:** `saveMessages()` also triggers `onChatMessage()`, so each finished report would start a model turn. That costs Neurons and lets the model reply to its own report. `persistMessages()` only stores and broadcasts.
+**First plan:** post each finished report into the chat with `persistMessages` (not `saveMessages`, which would also start a model turn).
+
+**Superseded by:** each `diagnoseSite` tool call renders a card that reads its run from synced agent state, showing live progress, then the report. Nothing is written into the message list from outside a chat turn.
+
+**Why:** a report finishing while the model is still streaming its "check started" reply could race with that turn's own write of the message list, and one could overwrite the other. The card avoids that and shows the Workflow running in place. The model reads results through `getSiteHistory`.
 
 ## 7. One agent per browser, not one shared agent
 
@@ -114,3 +118,47 @@ Testing showed `neverssl.com` intermittently not accepting connections, while th
 The tests caught a real bug: `"wikipedia.org".` (quoted, then a full stop) was rejected because quotes were stripped before punctuation.
 
 **Tooling note:** npm 10 crashes resolving `agents`' optional peer dependencies (`Cannot read properties of null (reading 'edgesOut')`). Vitest was added with npm 11 (`npx npm@11 i -D vitest`). The lockfile format is unchanged and `npm ci` with npm 10 still works.
+
+## 15. Where each kind of data lives
+
+| Data                                       | Storage                                        | Why                                                           |
+| ------------------------------------------ | ---------------------------------------------- | ------------------------------------------------------------- |
+| Chat messages                              | AIChatAgent's built-in SQLite table (last 100) | Built in; survives reloads and hibernation                    |
+| Run status (stage, score, counts), last 20 | Agent state (`setState`)                       | Small; syncs live to every open tab                           |
+| Full reports                               | Agent SQLite table `reports`, indexed by site  | Larger; queried by site for history; would bloat synced state |
+
+The browser fetches a full report on demand through a `@callable` method, `getReport`.
+
+## 16. Agent state is read-only for browsers
+
+`useAgent` gives the browser a `setState`, so by default any visitor could overwrite runs and scores. `validateStateChange` rejects every change whose source is not the server. `startCheck` is deliberately not `@callable`: checks can only be started through the chat tool, which applies validation and the daily limit.
+
+## 17. The Workflow calls Workers AI directly
+
+The summary step uses `env.AI.run(...)` without streaming, not the AI SDK. A background step gains nothing from streaming, and this avoids the stream bug in decision 4. The step retries once. If it still fails (for example, the daily allowance is used up), the report is saved without a summary and the UI says so: the findings do not depend on the model.
+
+## 18. Durable, idempotent steps
+
+Steps: `resolve-dns` → `check-http` → `summarise` → `save-report`. Scoring runs between steps because it is pure and deterministic, so replaying it is harmless. `saveReport` uses the Workflow instance ID as the primary key with `INSERT OR IGNORE`, so a retried save cannot create a duplicate report.
+
+## 19. Protecting the shared free allowance
+
+- 20 checks per browser per day, counted from stored reports.
+- One check at a time per browser.
+- Only the last 16 chat messages are sent to the model.
+- Answers are capped at 500 tokens, and summaries at 350.
+- An exhausted allowance produces a plain message ("resets at 00:00 UTC"), not a stack trace.
+
+A determined visitor can bypass the per-browser limit by clearing site data. The README lists this as a known limitation.
+
+## 20. End-to-end smoke test over the agent's WebSocket protocol
+
+**Chosen:** [`scripts/smoke-test.mjs`](scripts/smoke-test.mjs) speaks the same WebSocket messages as the React hooks. It checks the LLM tool call, the Workflow, stored reports, history-based answers, read-only state, and that memory survives reconnecting. It runs against local development or the deployed URL.
+
+**Why:** browser automation was not available, and a script is repeatable anyway. It found three real bugs:
+
+- a non-existent domain scored 75;
+- Llama wrote a tool call as JSON text instead of making it (now covered by a prompt rule and a case in the tool-choice check, which passed 21/21 afterwards);
+- comparison wording was misleading.
+
+**Local-only quirk:** inside local `workerd`, outbound requests to example.com and example.org fail with "internal error", even with a plain `fetch`. GitHub and Cloudflare work, and Node reaches all four. The smoke test therefore defaults to `cloudflare.com`.
